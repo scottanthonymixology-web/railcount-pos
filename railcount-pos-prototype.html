@@ -1,0 +1,2283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RailCount POS — Dark Slate & Gold Rough Draft</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #131416;
+      color: #f4f4f5;
+    }
+    .floor-grid-bg {
+      background-color: #181a1f;
+      background-image:
+        linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #131416;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2e313a;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3f4350;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <script type="text/babel">
+    const { useState, useMemo, useRef, useEffect } = React;
+
+    // ---------------------------------------------------------------------------
+    // Seed Data: Venues, Service Areas, Floor Nodes, Tabs, Menu Tree, Modifiers
+    // ---------------------------------------------------------------------------
+    const VENUES = [
+      { id: 'soco-social-house', shortName: 'SoCo', label: 'SoCo Social House', defaultAreaId: 'area-beer-garden' },
+      { id: 'marlos-lounge', shortName: "Marlo's", label: "Marlo's Lounge", defaultAreaId: 'area-main-bar' },
+    ];
+
+    const INITIAL_AREAS = [
+      { id: 'area-beer-garden', venueId: 'soco-social-house', name: 'Beer Garden' },
+      { id: 'area-soco-rail', venueId: 'soco-social-house', name: 'Main Bar Rail' },
+      { id: 'area-main-bar', venueId: 'marlos-lounge', name: "Marlo's Lounge & Bar" },
+    ];
+
+    const INITIAL_NODES = [
+      // SoCo — Beer Garden
+      { id: 'n-20', serviceAreaId: 'area-beer-garden', label: '20', shape: 'square', kind: 'table', xPct: 13, yPct: 13, wPx: 54, hPx: 54, rotation: 0, revenueCenter: 'Beer Garden' },
+      { id: 'n-112', serviceAreaId: 'area-beer-garden', label: '112', shape: 'square', kind: 'table', xPct: 23, yPct: 13, wPx: 52, hPx: 52, rotation: 0, revenueCenter: 'Beer Garden' },
+      { id: 'n-door', serviceAreaId: 'area-beer-garden', label: 'Door', shape: 'rect', kind: 'fixture', xPct: 43, yPct: 8, wPx: 98, hPx: 34, rotation: 0, revenueCenter: 'None' },
+      { id: 'n-window', serviceAreaId: 'area-beer-garden', label: 'Window', shape: 'rect', kind: 'fixture', xPct: 57, yPct: 8, wPx: 98, hPx: 34, rotation: 0, revenueCenter: 'None' },
+      { id: 'n-t56', serviceAreaId: 'area-beer-garden', label: 'T56', shape: 'oval', kind: 'table', xPct: 76, yPct: 14, wPx: 116, hPx: 64, rotation: 0, revenueCenter: 'Beer Garden' },
+      { id: 'n-b1', serviceAreaId: 'area-beer-garden', label: 'B 1', shape: 'circle', kind: 'table', xPct: 91, yPct: 14, wPx: 56, hPx: 56, rotation: 0, revenueCenter: 'Main Bar' },
+
+      { id: 'n-106', serviceAreaId: 'area-beer-garden', label: '106', shape: 'square', kind: 'table', xPct: 13, yPct: 31, wPx: 56, hPx: 56, rotation: 0, revenueCenter: 'Beer Garden' },
+      { id: 'n-23', serviceAreaId: 'area-beer-garden', label: '23', shape: 'oval', kind: 'table', xPct: 31, yPct: 31, wPx: 100, hPx: 76, rotation: 0, revenueCenter: 'Beer Garden' },
+      { id: 'n-111', serviceAreaId: 'area-beer-garden', label: '111', shape: 'diamond', kind: 'table', xPct: 48, yPct: 25, wPx: 48, hPx: 48, rotation: 0, revenueCenter: 'Beer Garden' },
+      { id: 'n-fountain', serviceAreaId: 'area-beer-garden', label: 'Fountain', shape: 'rect', kind: 'fixture', xPct: 58, yPct: 37, wPx: 148, hPx: 54, rotation: -42, revenueCenter: 'None' },
+      { id: 'n-108', serviceAreaId: 'area-beer-garden', label: '108', shape: 'square', kind: 'table', xPct: 77, yPct: 34, wPx: 64, hPx: 64, rotation: 0, revenueCenter: 'Beer Garden' },
+      { id: 'n-t7', serviceAreaId: 'area-beer-garden', label: 'Table 7', shape: 'oval', kind: 'table', xPct: 91, yPct: 36, wPx: 68, hPx: 78, rotation: 0, revenueCenter: 'Beer Garden' },
+
+      { id: 'n-104', serviceAreaId: 'area-beer-garden', label: '104', shape: 'square', kind: 'table', xPct: 13, yPct: 51, wPx: 64, hPx: 64, rotation: 0, revenueCenter: 'Beer Garden' },
+      { id: 'n-109', serviceAreaId: 'area-beer-garden', label: '109', shape: 'square', kind: 'table', xPct: 31, yPct: 52, wPx: 54, hPx: 54, rotation: 0, revenueCenter: 'Beer Garden' },
+      { id: 'n-113', serviceAreaId: 'area-beer-garden', label: '113', shape: 'diamond', kind: 'table', xPct: 43, yPct: 52, wPx: 48, hPx: 48, rotation: 0, revenueCenter: 'Beer Garden' },
+      { id: 'n-110', serviceAreaId: 'area-beer-garden', label: '110', shape: 'diamond', kind: 'table', xPct: 67, yPct: 53, wPx: 48, hPx: 48, rotation: 0, revenueCenter: 'Beer Garden' },
+      { id: 'n-t5', serviceAreaId: 'area-beer-garden', label: 'T5', shape: 'rect', kind: 'table', xPct: 77, yPct: 56, wPx: 76, hPx: 50, rotation: 0, revenueCenter: 'Beer Garden' },
+      { id: 'n-parking', serviceAreaId: 'area-beer-garden', label: 'Parking Lot Entry', shape: 'rect', kind: 'label', xPct: 90, yPct: 58, wPx: 106, hPx: 44, rotation: 0, revenueCenter: 'None' },
+
+      { id: 'n-3', serviceAreaId: 'area-beer-garden', label: '3', shape: 'rect', kind: 'table', xPct: 13, yPct: 74, wPx: 76, hPx: 104, rotation: 0, revenueCenter: 'Beer Garden' },
+      { id: 'n-bg12', serviceAreaId: 'area-beer-garden', label: 'BG12', shape: 'oval', kind: 'table', xPct: 45, yPct: 73, wPx: 188, hPx: 68, rotation: 0, revenueCenter: 'Beer Garden' },
+      { id: 'n-bar-east', serviceAreaId: 'area-beer-garden', label: '', shape: 'rect', kind: 'fixture', xPct: 70, yPct: 78, wPx: 10, hPx: 92, rotation: 0, revenueCenter: 'Main Bar' },
+      { id: 'n-bath-t1', serviceAreaId: 'area-beer-garden', label: 'Corner T1', shape: 'rect', kind: 'table', xPct: 78, yPct: 78, wPx: 74, hPx: 104, rotation: 0, revenueCenter: 'Beer Garden' },
+      { id: 'n-2', serviceAreaId: 'area-beer-garden', label: '2', shape: 'square', kind: 'table', xPct: 90, yPct: 78, wPx: 76, hPx: 76, rotation: 0, revenueCenter: 'Beer Garden' },
+
+      { id: 'n-kitchen-entry', serviceAreaId: 'area-beer-garden', label: 'Kitchen Entrance', shape: 'rect', kind: 'label', xPct: 13, yPct: 93, wPx: 112, hPx: 36, rotation: 0, revenueCenter: 'None' },
+      { id: 'n-wall-w', serviceAreaId: 'area-beer-garden', label: '', shape: 'rect', kind: 'fixture', xPct: 24, yPct: 92, wPx: 10, hPx: 52, rotation: 0, revenueCenter: 'None' },
+      { id: 'n-107', serviceAreaId: 'area-beer-garden', label: '107', shape: 'square', kind: 'table', xPct: 33, yPct: 92, wPx: 52, hPx: 44, rotation: 0, revenueCenter: 'Beer Garden' },
+      { id: 'n-102', serviceAreaId: 'area-beer-garden', label: '102', shape: 'square', kind: 'table', xPct: 43, yPct: 92, wPx: 52, hPx: 44, rotation: 0, revenueCenter: 'Beer Garden' },
+      { id: 'n-bathroom', serviceAreaId: 'area-beer-garden', label: 'Bathroom', shape: 'rect', kind: 'fixture', xPct: 57, yPct: 92, wPx: 104, hPx: 40, rotation: 0, revenueCenter: 'None' },
+
+      // SoCo — Main Bar Rail
+      { id: 'sr-1', serviceAreaId: 'area-soco-rail', label: 'Rail 1–2', shape: 'rect', kind: 'table', xPct: 26, yPct: 28, wPx: 110, hPx: 54, rotation: 0, revenueCenter: 'Main Bar' },
+      { id: 'sr-2', serviceAreaId: 'area-soco-rail', label: 'Rail 3–4', shape: 'rect', kind: 'table', xPct: 48, yPct: 28, wPx: 110, hPx: 54, rotation: 0, revenueCenter: 'Main Bar' },
+      { id: 'sr-3', serviceAreaId: 'area-soco-rail', label: 'Rail 5–6', shape: 'rect', kind: 'table', xPct: 70, yPct: 28, wPx: 110, hPx: 54, rotation: 0, revenueCenter: 'Main Bar' },
+      { id: 'sr-well', serviceAreaId: 'area-soco-rail', label: 'Service Well', shape: 'fixture', kind: 'fixture', xPct: 48, yPct: 12, wPx: 220, hPx: 36, rotation: 0, revenueCenter: 'Main Bar' },
+      { id: 'sr-b1', serviceAreaId: 'area-soco-rail', label: 'Booth 1', shape: 'oval', kind: 'table', xPct: 28, yPct: 68, wPx: 118, hPx: 68, rotation: 0, revenueCenter: 'Dining Room' },
+      { id: 'sr-b2', serviceAreaId: 'area-soco-rail', label: 'Booth 2', shape: 'oval', kind: 'table', xPct: 68, yPct: 68, wPx: 118, hPx: 68, rotation: 0, revenueCenter: 'Dining Room' },
+
+      // Marlo's Lounge
+      { id: 'm-b1', serviceAreaId: 'area-main-bar', label: 'Bar 1', shape: 'rect', kind: 'table', xPct: 25, yPct: 26, wPx: 120, hPx: 52, rotation: 0, revenueCenter: 'Main Bar' },
+      { id: 'm-b2', serviceAreaId: 'area-main-bar', label: 'Bar 2', shape: 'rect', kind: 'table', xPct: 47, yPct: 26, wPx: 120, hPx: 52, rotation: 0, revenueCenter: 'Main Bar' },
+      { id: 'm-l1', serviceAreaId: 'area-main-bar', label: 'L1', shape: 'circle', kind: 'table', xPct: 24, yPct: 64, wPx: 68, hPx: 68, rotation: 0, revenueCenter: 'Main Bar' },
+      { id: 'm-l2', serviceAreaId: 'area-main-bar', label: 'L2', shape: 'circle', kind: 'table', xPct: 42, yPct: 64, wPx: 68, hPx: 68, rotation: 0, revenueCenter: 'Main Bar' },
+      { id: 'm-l3', serviceAreaId: 'area-main-bar', label: 'L3', shape: 'oval', kind: 'table', xPct: 64, yPct: 64, wPx: 120, hPx: 68, rotation: 0, revenueCenter: 'Main Bar' },
+      { id: 'm-dj', serviceAreaId: 'area-main-bar', label: 'DJ / Vinyl Booth', shape: 'rect', kind: 'fixture', xPct: 82, yPct: 34, wPx: 120, hPx: 68, rotation: 0, revenueCenter: 'None' },
+    ];
+
+    const INITIAL_TABS = [
+      {
+        id: 'tab-101',
+        serviceAreaId: 'area-beer-garden',
+        tableId: 'n-23',
+        guestLabel: 'Table 23 · Maya',
+        status: 'open',
+        openedAt: '7:12 PM',
+        items: [
+          { id: 'li-1', name: 'Old Fashioned', qty: 2, priceCents: 1500, note: 'Big Cube' },
+          { id: 'li-2', name: 'Pretzel & Beer Cheese', qty: 1, priceCents: 1100, note: 'Warm' },
+        ],
+      },
+      {
+        id: 'tab-102',
+        serviceAreaId: 'area-beer-garden',
+        tableId: 'n-bg12',
+        guestLabel: 'BG12 · Birthday Group',
+        status: 'open',
+        openedAt: '7:28 PM',
+        items: [
+          { id: 'li-3', name: 'Local IPA Draft', qty: 4, priceCents: 800 },
+          { id: 'li-4', name: 'Thrasher Dog', qty: 3, priceCents: 1000, note: 'No onion on 1' },
+        ],
+      },
+      {
+        id: 'tab-103',
+        serviceAreaId: 'area-beer-garden',
+        tableId: 'n-108',
+        guestLabel: 'Table 108',
+        status: 'open',
+        openedAt: '7:41 PM',
+        items: [
+          { id: 'li-5', name: 'Ranch Water', qty: 2, priceCents: 1200 },
+        ],
+      },
+      {
+        id: 'tab-104',
+        serviceAreaId: 'area-main-bar',
+        tableId: 'm-b1',
+        guestLabel: 'Bar 1 · Walk-Up',
+        status: 'open',
+        openedAt: '7:05 PM',
+        items: [
+          { id: 'li-6', name: 'Paper Plane', qty: 2, priceCents: 1600 },
+        ],
+      },
+    ];
+
+    const INITIAL_MENUS = [
+      { id: 'menu-cocktails', name: 'Cocktails & Spirits', defaultStation: 'Cocktail Rail', course: 'Cocktails', posEnabled: true, onlineEnabled: false },
+      { id: 'menu-beer', name: 'Draft, Cans & Zero Proof', defaultStation: 'Bar Well', course: 'Beverages', posEnabled: true, onlineEnabled: true },
+      { id: 'menu-food', name: 'Bar Bites & Late Night', defaultStation: 'Kitchen Pass', course: 'Entrees & Bites', posEnabled: true, onlineEnabled: true },
+    ];
+
+    const INITIAL_MENU_ITEMS = [
+      { id: 'item-1', menuId: 'menu-cocktails', name: 'Old Fashioned', category: 'Cocktails', station: 'Cocktail Rail', priceCents: 1500, costCents: 285, taxRateId: 'tax-liq', allergens: [], is86d: false, modGroup: 'Pour Style & Ice Spec' },
+      { id: 'item-2', menuId: 'menu-cocktails', name: 'Paper Plane', category: 'Cocktails', station: 'Cocktail Rail', priceCents: 1600, costCents: 340, taxRateId: 'tax-liq', allergens: [], is86d: false, modGroup: null },
+      { id: 'item-3', menuId: 'menu-cocktails', name: 'Ranch Water', category: 'Cocktails', station: 'Bar Well', priceCents: 1200, costCents: 210, taxRateId: 'tax-liq', allergens: [], is86d: false, modGroup: null },
+      { id: 'item-4', menuId: 'menu-beer', name: 'Local IPA Draft', category: 'Beer & Cans', station: 'Bar Well', priceCents: 800, costCents: 145, taxRateId: 'tax-std', allergens: ['alg-gluten'], is86d: false, modGroup: null },
+      { id: 'item-5', menuId: 'menu-beer', name: 'Crisp Pilsner', category: 'Beer & Cans', station: 'Bar Well', priceCents: 750, costCents: 135, taxRateId: 'tax-std', allergens: ['alg-gluten'], is86d: false, modGroup: null },
+      { id: 'item-6', menuId: 'menu-food', name: 'Pretzel & Beer Cheese', category: 'Food & Bites', station: 'Kitchen Pass', priceCents: 1100, costCents: 240, taxRateId: 'tax-std', allergens: ['alg-gluten', 'alg-dairy'], is86d: false, modGroup: 'Prep & Add-Ons' },
+      { id: 'item-7', menuId: 'menu-food', name: 'Thrasher Dog', category: 'Late Night', station: 'Kitchen Pass', priceCents: 1000, costCents: 220, taxRateId: 'tax-std', allergens: ['alg-gluten'], is86d: false, modGroup: 'Prep & Add-Ons' },
+      { id: 'item-8', menuId: 'menu-food', name: 'Rosemary Spiced Nuts', category: 'Food & Bites', station: 'Bar Well', priceCents: 700, costCents: 130, taxRateId: 'tax-std', allergens: ['alg-nuts'], is86d: false, modGroup: null },
+    ];
+
+    const INITIAL_MODIFIERS = [
+      { id: 'mod-1', name: 'Double Pour (+2oz)', group: 'Pour Style & Ice Spec', priceCents: 600, allergens: 'None selected' },
+      { id: 'mod-2', name: 'Big Cube', group: 'Pour Style & Ice Spec', priceCents: 0, allergens: 'None selected' },
+      { id: 'mod-3', name: 'Neat', group: 'Pour Style & Ice Spec', priceCents: 0, allergens: 'None selected' },
+      { id: 'mod-4', name: 'Extra Beer Cheese Dip', group: 'Prep & Add-Ons', priceCents: 150, allergens: 'Dairy, Gluten' },
+      { id: 'mod-5', name: 'Extra Jalapeño / Heat', group: 'Prep & Add-Ons', priceCents: 50, allergens: 'None selected' },
+    ];
+
+    const INITIAL_TAX_RATES = [
+      { id: 'tax-std', name: 'Standard Sales Tax', code: 'TAX 8.25%', ratePct: 8.25, inclusive: false, isDefault: true },
+      { id: 'tax-liq', name: 'Spirits & Bar Tax', code: 'BAR 10.5%', ratePct: 10.5, inclusive: false, isDefault: false },
+      { id: 'tax-exempt', name: 'Exempt / Promo', code: 'EXEMPT 0%', ratePct: 0, inclusive: true, isDefault: false },
+    ];
+
+    const INITIAL_ALLERGENS = [
+      { id: 'alg-gluten', name: 'Gluten', printOnTicket: true },
+      { id: 'alg-dairy', name: 'Dairy', printOnTicket: true },
+      { id: 'alg-nuts', name: 'Tree Nuts', printOnTicket: true },
+      { id: 'alg-shellfish', name: 'Shellfish', printOnTicket: true },
+      { id: 'alg-soy', name: 'Soy', printOnTicket: false },
+    ];
+
+    const formatMoney = (cents) => `$${(Math.max(0, cents) / 100).toFixed(2)}`;
+
+    // ---------------------------------------------------------------------------
+    // Main RailCount Prototype App (Dark Slate & Gold Palette)
+    // ---------------------------------------------------------------------------
+    function RailCountApp() {
+      const [venueIndex, setVenueIndex] = useState(0);
+      const activeVenue = VENUES[venueIndex];
+
+      const [screenMode, setScreenMode] = useState('service'); // 'service' | 'editor' | 'menu'
+      const [serviceAreas, setServiceAreas] = useState(INITIAL_AREAS);
+      const [activeAreaId, setActiveAreaId] = useState('area-beer-garden');
+      const [nodes, setNodes] = useState(INITIAL_NODES);
+      const [tabs, setTabs] = useState(INITIAL_TABS);
+
+      // Menu Manager state
+      const [menus, setMenus] = useState(INITIAL_MENUS);
+      const [menuItems, setMenuItems] = useState(INITIAL_MENU_ITEMS);
+      const [modifiers, setModifiers] = useState(INITIAL_MODIFIERS);
+      const [taxRates, setTaxRates] = useState(INITIAL_TAX_RATES);
+      const [allergens, setAllergens] = useState(INITIAL_ALLERGENS);
+      const [menuSubTab, setMenuSubTab] = useState('full_menu'); // 'full_menu' | 'items' | 'modifiers' | 'price_levels'
+      const [expandedMenuIds, setExpandedMenuIds] = useState(['menu-cocktails', 'menu-beer', 'menu-food']);
+      const [inspectedItemId, setInspectedItemId] = useState('item-1');
+      const [snapshotVersion, setSnapshotVersion] = useState(1);
+      const [hasDraftEdits, setHasDraftEdits] = useState(false);
+
+      // Service Floor Tab Pop-Up state
+      const [selectedTableId, setSelectedTableId] = useState(null);
+      const [tabPopupMode, setTabPopupMode] = useState('view'); // 'view' | 'transfer' | 'split'
+      const [transferTargetId, setTransferTargetId] = useState('');
+      const [splitSelectedIds, setSplitSelectedIds] = useState([]);
+      const [customItemName, setCustomItemName] = useState('');
+      const [customItemPrice, setCustomItemPrice] = useState('12.00');
+
+      // Floor Layout Editor state
+      const [editorSelectedId, setEditorSelectedId] = useState('n-23');
+      const [draggingNodeId, setDraggingNodeId] = useState(null);
+      const [snapToGrid, setSnapToGrid] = useState(true);
+      const [statusBanner, setStatusBanner] = useState('Synced • Tap any table on floor');
+      const canvasRef = useRef(null);
+
+      // Settings & Bulk Management Drawer state
+      const [menuSearch, setMenuSearch] = useState('');
+      const [menuCategoryFilter, setMenuCategoryFilter] = useState('ALL');
+      const [checkedMenuItemIds, setCheckedMenuItemIds] = useState([]);
+      const [drawerOpen, setDrawerOpen] = useState(false);
+      const [drawerTab, setDrawerTab] = useState('bulk'); // 'bulk' | 'taxes' | 'allergens'
+      const [lastBulkUndoSnapshot, setLastBulkUndoSnapshot] = useState(null);
+
+      // Bulk update controls
+      const [bulkScope, setBulkScope] = useState('checked'); // 'checked' | 'category' | 'all'
+      const [bulkCategoryTarget, setBulkCategoryTarget] = useState('Cocktails');
+      const [bulkPriceType, setBulkPriceType] = useState('percent');
+      const [bulkPriceValue, setBulkPriceValue] = useState('10');
+      const [bulkRounding, setBulkRounding] = useState('none');
+      const [bulkStationTarget, setBulkStationTarget] = useState('NO_CHANGE');
+
+      // Tax & Allergen forms
+      const [newTaxName, setNewTaxName] = useState('');
+      const [newTaxPct, setNewTaxPct] = useState('8.25');
+      const [newTaxInclusive, setNewTaxInclusive] = useState(false);
+      const [selectedAllergenId, setSelectedAllergenId] = useState('alg-nuts');
+      const [newAllergenName, setNewAllergenName] = useState('');
+
+      // Price levels
+      const [priceLevels, setPriceLevels] = useState([
+        { id: 'pl-base', name: 'Base Menu Price', pct: 0, active: true, scope: 'All Menus' },
+        { id: 'pl-hh', name: 'Happy Hour (-20%)', pct: -20, active: false, scope: 'Cocktails & Draft' },
+        { id: 'pl-late', name: 'Late Night Service', pct: 0, active: true, scope: 'Bar Bites & Late Night' },
+      ]);
+
+      const venueAreas = useMemo(
+        () => serviceAreas.filter((a) => a.venueId === activeVenue.id),
+        [serviceAreas, activeVenue.id]
+      );
+
+      const areaNodes = useMemo(
+        () => nodes.filter((n) => n.serviceAreaId === activeAreaId),
+        [nodes, activeAreaId]
+      );
+
+      const areaTableNodes = useMemo(
+        () => areaNodes.filter((n) => n.kind === 'table'),
+        [areaNodes]
+      );
+
+      const openTabsByTableId = useMemo(() => {
+        const map = {};
+        for (const t of tabs) {
+          if (t.status === 'open' && t.tableId) {
+            if (!map[t.tableId]) map[t.tableId] = [];
+            map[t.tableId].push(t);
+          }
+        }
+        return map;
+      }, [tabs]);
+
+      const areaOpenTabs = useMemo(
+        () => tabs.filter((t) => t.status === 'open' && t.serviceAreaId === activeAreaId),
+        [tabs, activeAreaId]
+      );
+
+      const totalOpenDollarsCents = useMemo(
+        () =>
+          areaOpenTabs.reduce(
+            (sum, t) => sum + t.items.reduce((s, li) => s + li.qty * li.priceCents, 0),
+            0
+          ),
+        [areaOpenTabs]
+      );
+
+      const selectedTable = useMemo(
+        () => areaNodes.find((n) => n.id === selectedTableId) || null,
+        [areaNodes, selectedTableId]
+      );
+
+      const tableOpenTabs = selectedTableId ? openTabsByTableId[selectedTableId] || [] : [];
+      const [activePopupTabId, setActivePopupTabId] = useState(null);
+
+      useEffect(() => {
+        if (tableOpenTabs.length > 0) {
+          if (!tableOpenTabs.some((t) => t.id === activePopupTabId)) {
+            setActivePopupTabId(tableOpenTabs[0].id);
+          }
+        } else {
+          setActivePopupTabId(null);
+        }
+        setTabPopupMode('view');
+        setSplitSelectedIds([]);
+      }, [selectedTableId, tabs]);
+
+      const activePopupTab =
+        tableOpenTabs.find((t) => t.id === activePopupTabId) || tableOpenTabs[0] || null;
+
+      // -------------------------------------------------------------------------
+      // Service Tab Handlers
+      // -------------------------------------------------------------------------
+      const handleSwitchVenue = () => {
+        const nextIdx = venueIndex === 0 ? 1 : 0;
+        const nextVenue = VENUES[nextIdx];
+        setVenueIndex(nextIdx);
+        setActiveAreaId(nextVenue.defaultAreaId);
+        setSelectedTableId(null);
+        setStatusBanner(`Switched venue to ${nextVenue.label}`);
+      };
+
+      const handleOpenNewTab = (tableNode) => {
+        const newTab = {
+          id: `tab-${Date.now()}`,
+          serviceAreaId: activeAreaId,
+          tableId: tableNode.id,
+          guestLabel: tableNode.label ? `Table ${tableNode.label}` : 'New Tab',
+          status: 'open',
+          openedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          items: [],
+        };
+        setTabs((prev) => [...prev, newTab]);
+        setActivePopupTabId(newTab.id);
+        setTabPopupMode('view');
+        setStatusBanner(`Opened tab on ${newTab.guestLabel}`);
+      };
+
+      const handleAddItemToTab = (tabId, name, priceCents) => {
+        if (!name.trim()) return;
+        setTabs((prev) =>
+          prev.map((t) => {
+            if (t.id !== tabId) return t;
+            const idx = t.items.findIndex((li) => li.name === name && li.priceCents === priceCents);
+            if (idx >= 0) {
+              const updated = [...t.items];
+              updated[idx] = { ...updated[idx], qty: updated[idx].qty + 1 };
+              return { ...t, items: updated };
+            }
+            return {
+              ...t,
+              items: [
+                ...t.items,
+                {
+                  id: `li-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                  name: name.trim(),
+                  qty: 1,
+                  priceCents,
+                },
+              ],
+            };
+          })
+        );
+        setStatusBanner(`Added ${name.trim()} to tab`);
+      };
+
+      const handleAdjustQty = (tabId, lineId, delta) => {
+        setTabs((prev) =>
+          prev.map((t) => {
+            if (t.id !== tabId) return t;
+            return {
+              ...t,
+              items: t.items
+                .map((li) => (li.id === lineId ? { ...li, qty: li.qty + delta } : li))
+                .filter((li) => li.qty > 0),
+            };
+          })
+        );
+      };
+
+      const handleTransferTab = () => {
+        if (!activePopupTab || !transferTargetId) return;
+        const destTable = areaTableNodes.find((n) => n.id === transferTargetId);
+        if (!destTable) return;
+
+        setTabs((prev) => {
+          const existingDestTabs = prev.filter(
+            (t) => t.status === 'open' && t.tableId === destTable.id && t.id !== activePopupTab.id
+          );
+          if (existingDestTabs.length > 0) {
+            const targetTab = existingDestTabs[0];
+            return prev
+              .map((t) =>
+                t.id === targetTab.id ? { ...t, items: [...t.items, ...activePopupTab.items] } : t
+              )
+              .filter((t) => t.id !== activePopupTab.id);
+          }
+          return prev.map((t) =>
+            t.id === activePopupTab.id
+              ? { ...t, tableId: destTable.id, guestLabel: `Table ${destTable.label}` }
+              : t
+          );
+        });
+
+        setSelectedTableId(destTable.id);
+        setTabPopupMode('view');
+        setStatusBanner(`Transferred tab to Table ${destTable.label}`);
+      };
+
+      const handleSplitTab = () => {
+        if (!activePopupTab || splitSelectedIds.length === 0) return;
+        const moveSet = new Set(splitSelectedIds);
+        const movedItems = activePopupTab.items.filter((li) => moveSet.has(li.id));
+        const keptItems = activePopupTab.items.filter((li) => !moveSet.has(li.id));
+        if (movedItems.length === 0) return;
+
+        const splitTab = {
+          id: `tab-split-${Date.now()}`,
+          serviceAreaId: activePopupTab.serviceAreaId,
+          tableId: activePopupTab.tableId,
+          guestLabel: `${activePopupTab.guestLabel} · Split`,
+          status: 'open',
+          openedAt: activePopupTab.openedAt,
+          items: movedItems,
+        };
+
+        setTabs((prev) => [
+          ...prev.map((t) => (t.id === activePopupTab.id ? { ...t, items: keptItems } : t)),
+          splitTab,
+        ]);
+        setActivePopupTabId(splitTab.id);
+        setSplitSelectedIds([]);
+        setTabPopupMode('view');
+        setStatusBanner(`Created split tab (${movedItems.length} item${movedItems.length > 1 ? 's' : ''})`);
+      };
+
+      const handleCloseTab = (tabId) => {
+        setTabs((prev) => prev.map((t) => (t.id === tabId ? { ...t, status: 'closed' } : t)));
+        setStatusBanner('Tab settled & closed');
+      };
+
+      // -------------------------------------------------------------------------
+      // Floor Layout Editor Handlers
+      // -------------------------------------------------------------------------
+      const editorSelectedNode = useMemo(
+        () => areaNodes.find((n) => n.id === editorSelectedId) || null,
+        [areaNodes, editorSelectedId]
+      );
+
+      const snapPct = (v) => {
+        const clamped = Math.max(5, Math.min(95, v));
+        return snapToGrid ? Math.round(clamped / 2.5) * 2.5 : Math.round(clamped * 10) / 10;
+      };
+
+      const updateEditorNode = (id, patch) => {
+        setNodes((prev) => prev.map((n) => (n.id === id ? { ...n, ...patch } : n)));
+      };
+
+      const addEditorNode = (kind, shape, label, wPx, hPx) => {
+        const nextNum = nodes.filter((n) => n.kind === 'table').length + 101;
+        const newNode = {
+          id: `node-${Date.now()}`,
+          serviceAreaId: activeAreaId,
+          label: kind === 'table' ? `${nextNum}` : label,
+          shape,
+          kind,
+          xPct: 50,
+          yPct: 50,
+          wPx,
+          hPx,
+          rotation: 0,
+          revenueCenter: 'Beer Garden',
+        };
+        setNodes((prev) => [...prev, newNode]);
+        setEditorSelectedId(newNode.id);
+        setStatusBanner(`Placed ${kind === 'table' ? `Table ${newNode.label}` : label || 'Barrier'}`);
+      };
+
+      const handleCanvasPointerMove = (e) => {
+        if (!draggingNodeId || !canvasRef.current) return;
+        const rect = canvasRef.current.getBoundingClientRect();
+        const xPct = ((e.clientX - rect.left) / rect.width) * 100;
+        const yPct = ((e.clientY - rect.top) / rect.height) * 100;
+        updateEditorNode(draggingNodeId, { xPct: snapPct(xPct), yPct: snapPct(yPct) });
+      };
+
+      const handleAddServiceArea = () => {
+        const name = window.prompt('New Service Area name (e.g., Patio Deck):');
+        if (!name || !name.trim()) return;
+        const id = `area-${Date.now()}`;
+        setServiceAreas((prev) => [...prev, { id, venueId: activeVenue.id, name: name.trim() }]);
+        setActiveAreaId(id);
+        setStatusBanner(`Created service area "${name.trim()}"`);
+      };
+
+      // -------------------------------------------------------------------------
+      // Menu Manager & Bulk Drawer Handlers
+      // -------------------------------------------------------------------------
+      const inspectedItem = useMemo(
+        () => menuItems.find((i) => i.id === inspectedItemId) || menuItems[0],
+        [menuItems, inspectedItemId]
+      );
+
+      const filteredMenuItems = useMemo(() => {
+        return menuItems.filter((m) => {
+          const matchesCat = menuCategoryFilter === 'ALL' || m.category === menuCategoryFilter;
+          const matchesQ =
+            !menuSearch.trim() ||
+            m.name.toLowerCase().includes(menuSearch.toLowerCase()) ||
+            m.station.toLowerCase().includes(menuSearch.toLowerCase());
+          return matchesCat && matchesQ;
+        });
+      }, [menuItems, menuCategoryFilter, menuSearch]);
+
+      const computeAdjustedCents = (currentCents) => {
+        const val = parseFloat(bulkPriceValue) || 0;
+        let raw = currentCents;
+        if (bulkPriceType === 'percent') raw = currentCents * (1 + val / 100);
+        if (bulkPriceType === 'fixed') raw = currentCents + Math.round(val * 100);
+        if (bulkPriceType === 'exact') raw = Math.round(val * 100);
+        raw = Math.max(0, Math.round(raw));
+
+        if (bulkRounding === '0.25') return Math.round(raw / 25) * 25;
+        if (bulkRounding === '0.50') return Math.round(raw / 50) * 50;
+        if (bulkRounding === '0.99') return Math.max(0, Math.floor(raw / 100) * 100 - 1);
+        return raw;
+      };
+
+      const bulkTargetItems = useMemo(() => {
+        if (bulkScope === 'checked') return menuItems.filter((m) => checkedMenuItemIds.includes(m.id));
+        if (bulkScope === 'category') return menuItems.filter((m) => m.category === bulkCategoryTarget);
+        return menuItems;
+      }, [menuItems, bulkScope, checkedMenuItemIds, bulkCategoryTarget]);
+
+      const applyBulkUpdates = () => {
+        if (bulkTargetItems.length === 0) return;
+        const targetIds = new Set(bulkTargetItems.map((i) => i.id));
+        setLastBulkUndoSnapshot(menuItems.map((i) => ({ ...i })));
+
+        setMenuItems((prev) =>
+          prev.map((item) => {
+            if (!targetIds.has(item.id)) return item;
+            return {
+              ...item,
+              priceCents: computeAdjustedCents(item.priceCents),
+              station: bulkStationTarget !== 'NO_CHANGE' ? bulkStationTarget : item.station,
+            };
+          })
+        );
+        setHasDraftEdits(true);
+        setStatusBanner(`Updated ${bulkTargetItems.length} item(s)`);
+      };
+
+      const undoBulkUpdates = () => {
+        if (!lastBulkUndoSnapshot) return;
+        setMenuItems(lastBulkUndoSnapshot);
+        setLastBulkUndoSnapshot(null);
+        setStatusBanner('Reverted last bulk update');
+      };
+
+      // -------------------------------------------------------------------------
+      // Render Floor Node (Dark Slate Available vs. Emerald/Gold Open Tab)
+      // -------------------------------------------------------------------------
+      const renderNodeVisual = (node, isEditor = false) => {
+        const isTable = node.kind === 'table';
+        const nodeTabs = isTable ? openTabsByTableId[node.id] || [] : [];
+        const hasOpenTab = nodeTabs.length > 0;
+        const tabSumCents = nodeTabs.reduce(
+          (acc, t) => acc + t.items.reduce((s, li) => s + li.qty * li.priceCents, 0),
+          0
+        );
+
+        const isSelected = isEditor ? node.id === editorSelectedId : node.id === selectedTableId;
+
+        let shapeCls = 'rounded-md';
+        if (node.shape === 'circle' || node.shape === 'oval') shapeCls = 'rounded-full';
+        if (node.shape === 'diamond') shapeCls = 'rotate-45 rounded-sm';
+
+        let colorCls = 'bg-[#222429] text-[#f4f4f5] border border-[#3a3e48] hover:border-[#e5b54f] hover:bg-[#272a30]';
+        if (!isTable) {
+          if (node.kind === 'fixture' && node.shape === 'rect' && node.hPx <= 16) {
+            colorCls = 'bg-[#0e0f11] text-[#8e929b] border border-[#2c2e35] cursor-default';
+          } else if (node.kind === 'label') {
+            colorCls = 'bg-[#191a1e]/90 text-[#9ca3af] border border-dashed border-[#32353e] cursor-default';
+          } else {
+            colorCls = 'bg-[#1c1e24] text-[#9ca3af] border border-[#2e313a] cursor-default';
+          }
+        } else if (!isEditor && hasOpenTab) {
+          // Distinct high-contrast color when a tab is open
+          colorCls = isSelected
+            ? 'bg-[#e5b54f] text-[#131416] border-2 border-[#fffbeb] ring-4 ring-[#e5b54f]/35 shadow-lg'
+            : 'bg-[#10b981] text-[#052e16] border-2 border-[#34d399] shadow-md hover:bg-[#34d399]';
+        } else if (isSelected) {
+          colorCls = 'bg-[#262930] text-[#e5b54f] border-2 border-[#e5b54f] ring-4 ring-[#e5b54f]/20 shadow-md';
+        }
+
+        const unrotate = node.shape === 'diamond' ? '-rotate-45' : '';
+
+        return (
+          <button
+            key={node.id}
+            type="button"
+            onPointerDown={(e) => {
+              if (!isEditor) return;
+              e.stopPropagation();
+              setEditorSelectedId(node.id);
+              setDraggingNodeId(node.id);
+            }}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (isEditor) {
+                setEditorSelectedId(node.id);
+              } else if (isTable) {
+                setSelectedTableId(node.id);
+              }
+            }}
+            style={{
+              left: `${node.xPct}%`,
+              top: `${node.yPct}%`,
+              width: `${node.wPx}px`,
+              height: `${node.hPx}px`,
+              transform: `translate(-50%, -50%) rotate(${node.rotation || 0}deg)`,
+            }}
+            className={`absolute flex flex-col items-center justify-center transition-colors ${shapeCls} ${colorCls} ${
+              isEditor ? 'cursor-grab active:cursor-grabbing' : isTable ? 'cursor-pointer' : ''
+            } ${isSelected ? 'z-20' : 'z-10'}`}
+          >
+            {node.label && (
+              <span className={`text-xs font-extrabold leading-tight text-center px-1 pointer-events-none ${unrotate}`}>
+                {node.label}
+              </span>
+            )}
+            {!isEditor && isTable && hasOpenTab && node.shape !== 'diamond' && (
+              <span className="mt-0.5 rounded bg-black/25 px-1.5 py-[1px] text-[10px] font-extrabold text-white pointer-events-none">
+                {nodeTabs.length > 1 ? `${nodeTabs.length} tabs · ` : ''}
+                {formatMoney(tabSumCents)}
+              </span>
+            )}
+          </button>
+        );
+      };
+
+      const activeAreaObj = serviceAreas.find((a) => a.id === activeAreaId) || venueAreas[0] || serviceAreas[0];
+
+      return (
+        <div
+          className="flex h-screen w-full flex-col overflow-hidden bg-[#131416] text-[#f4f4f5] select-none"
+          onPointerMove={handleCanvasPointerMove}
+          onPointerUp={() => setDraggingNodeId(null)}
+        >
+          {/* Top Bar — Matching RailCount Dark Slate & Gold Identity */}
+          <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#26282e] bg-[#16171a] px-4 py-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
+              {/* Brand Mark */}
+              <div className="flex items-center gap-2 pr-1">
+                <svg width="20" height="16" viewBox="0 0 24 20" fill="none">
+                  <path
+                    d="M2 15C5 15 6 5 9 5C12 5 12 15 15 15C18 15 19 8 22 8"
+                    stroke="#e5b54f"
+                    strokeWidth="2.4"
+                    strokeLinecap="round"
+                  />
+                  <path d="M2 18H22" stroke="#e5b54f" strokeWidth="1.6" strokeLinecap="round" strokeOpacity="0.65" />
+                </svg>
+                <span className="text-base font-extrabold tracking-tight text-[#e5b54f]">
+                  RailCount
+                </span>
+              </div>
+
+              {/* Venue Switcher */}
+              <button
+                type="button"
+                onClick={handleSwitchVenue}
+                className="rounded-full border border-[#32353e] bg-[#222429] px-3 py-1 text-xs font-semibold text-[#f4f4f5] hover:border-[#e5b54f]"
+              >
+                ◎ {activeVenue.shortName} ⌄
+              </button>
+
+              {/* Main Screen Mode Switcher */}
+              <div className="flex rounded-lg border border-[#2c2e35] bg-[#131416] p-0.5 text-xs font-bold">
+                {[
+                  { id: 'service', label: 'Service Floor' },
+                  { id: 'editor', label: 'Floor Layout Editor' },
+                  { id: 'menu', label: 'Menu Manager' },
+                ].map((tab) => {
+                  const active = screenMode === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setScreenMode(tab.id)}
+                      className={`rounded-md px-3 py-1 transition ${
+                        active
+                          ? 'bg-[#e5b54f] text-[#131416]'
+                          : 'text-[#9ca3af] hover:text-[#f4f4f5]'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3 text-xs">
+              <span className="hidden lg:inline text-[#8e929b]">{statusBanner}</span>
+
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#10b981]/30 bg-[#10b981]/15 px-3 py-1 font-bold text-[#34d399]">
+                <span className="h-2 w-2 rounded-full bg-[#34d399]" />
+                {areaOpenTabs.length} Open {areaOpenTabs.length === 1 ? 'Tab' : 'Tabs'}
+              </span>
+            </div>
+          </header>
+
+          {/* =================================================================== */}
+          {/* SCREEN 1: MAIN SERVICE FLOOR (Tap Table -> Open Tab Pop-Up)         */}
+          {/* =================================================================== */}
+          {screenMode === 'service' && (
+            <div className="relative flex flex-1 overflow-hidden">
+              {/* Left Service Sidebar */}
+              <aside className="flex w-72 shrink-0 flex-col border-r border-[#26282e] bg-[#16171a]">
+                <div className="border-b border-[#26282e] p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <label className="text-[11px] font-bold uppercase tracking-wider text-[#8e929b]">
+                      Service Area
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setScreenMode('editor')}
+                      className="text-xs font-bold text-[#e5b54f] hover:underline"
+                    >
+                      Edit Layout →
+                    </button>
+                  </div>
+
+                  <select
+                    value={activeAreaId}
+                    onChange={(e) => {
+                      setActiveAreaId(e.target.value);
+                      setSelectedTableId(null);
+                    }}
+                    className="w-full rounded-lg border border-[#32353e] bg-[#1e2025] px-3 py-2 text-sm font-bold text-[#f4f4f5]"
+                  >
+                    {venueAreas.map((area) => (
+                      <option key={area.id} value={area.id}>
+                        {area.name}
+                      </option>
+                    ))}
+                  </select>
+
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    <div className="rounded-lg border border-[#10b981]/30 bg-[#10b981]/10 px-2.5 py-2">
+                      <div className="text-[10px] font-bold uppercase text-[#34d399]">Open Tabs</div>
+                      <div className="text-base font-extrabold text-[#f4f4f5]">{areaOpenTabs.length}</div>
+                    </div>
+                    <div className="rounded-lg border border-[#2c2e35] bg-[#191a1e] px-2.5 py-2">
+                      <div className="text-[10px] font-bold uppercase text-[#8e929b]">Open Balance</div>
+                      <div className="text-base font-extrabold text-[#e5b54f]">
+                        {formatMoney(totalOpenDollarsCents)}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex-1 overflow-y-auto p-3 space-y-2">
+                  <div className="px-1 text-[11px] font-bold uppercase tracking-wider text-[#8e929b]">
+                    Active Tabs · {activeAreaObj?.name}
+                  </div>
+                  {areaOpenTabs.length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-[#2e313a] p-4 text-center text-xs text-[#8e929b]">
+                      No active tabs in this area. Tap any dark-slate table on the floor to open one.
+                    </div>
+                  ) : (
+                    areaOpenTabs.map((tab) => {
+                      const sum = tab.items.reduce((s, li) => s + li.qty * li.priceCents, 0);
+                      const isCurrent = tab.tableId === selectedTableId;
+                      return (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => {
+                            if (tab.tableId) {
+                              setSelectedTableId(tab.tableId);
+                              setActivePopupTabId(tab.id);
+                            }
+                          }}
+                          className={`w-full rounded-xl border p-3 text-left transition ${
+                            isCurrent
+                              ? 'border-[#e5b54f] bg-[#e5b54f]/15'
+                              : 'border-[#282b33] bg-[#191a1e] hover:border-[#34d399]/60'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="text-sm font-bold text-[#f4f4f5]">{tab.guestLabel}</span>
+                            <span className="rounded-md bg-[#10b981] px-2 py-0.5 text-xs font-extrabold text-[#052e16]">
+                              {formatMoney(sum)}
+                            </span>
+                          </div>
+                          <div className="mt-1 text-[11px] text-[#9ca3af]">
+                            {tab.items.reduce((s, li) => s + li.qty, 0)} items · Opened {tab.openedAt}
+                          </div>
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+
+                {/* Legend */}
+                <div className="border-t border-[#26282e] bg-[#141518] px-3.5 py-2.5 text-[11px] text-[#9ca3af] flex items-center justify-between">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-3 w-3 rounded-xs bg-[#10b981] inline-block" /> Open Tab
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-3 w-3 rounded-xs bg-[#222429] border border-[#3a3e48] inline-block" /> Available
+                  </span>
+                </div>
+              </aside>
+
+              {/* Dark Architectural Floor Canvas */}
+              <main className="relative flex-1 p-3.5 bg-[#131416]">
+                <div
+                  onClick={() => setSelectedTableId(null)}
+                  className="floor-grid-bg relative h-full w-full rounded-xl border border-[#282b33] overflow-hidden shadow-inner"
+                >
+                  {areaNodes.map((node) => renderNodeVisual(node, false))}
+                </div>
+              </main>
+
+              {/* Tap-to-Open Tab Pop-Up Drawer / Modal */}
+              {selectedTable && (
+                <div
+                  onClick={() => setSelectedTableId(null)}
+                  className="fixed inset-0 z-40 flex items-end sm:items-center justify-center sm:justify-end bg-black/65 backdrop-blur-[2px] p-0 sm:p-4"
+                >
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    className="flex max-h-[88vh] w-full sm:max-w-md flex-col overflow-hidden rounded-t-2xl sm:rounded-2xl border border-[#2e313a] bg-[#191a1e] shadow-2xl"
+                  >
+                    {/* Pop-Up Header */}
+                    <div
+                      className={`flex items-center justify-between px-5 py-4 border-b ${
+                        activePopupTab
+                          ? 'bg-[#10b981]/15 border-[#10b981]/35'
+                          : 'bg-[#16171a] border-[#26282e]'
+                      }`}
+                    >
+                      <div>
+                        <div
+                          className={`text-[11px] font-extrabold uppercase tracking-wider ${
+                            activePopupTab ? 'text-[#34d399]' : 'text-[#e5b54f]'
+                          }`}
+                        >
+                          {activePopupTab ? '● Open Tab Active' : 'Available Table'} · {activeAreaObj?.name}
+                        </div>
+                        <h2 className="text-lg font-extrabold text-[#f4f4f5]">
+                          {selectedTable.label ? `Table ${selectedTable.label}` : 'Floor Table'}
+                        </h2>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedTableId(null)}
+                        className="rounded-lg border border-[#32353e] bg-[#222429] px-3 py-1.5 text-xs font-bold text-[#d1d5db] hover:text-white"
+                      >
+                        Close ✕
+                      </button>
+                    </div>
+
+                    {/* Pop-Up Body */}
+                    <div className="flex-1 overflow-y-auto p-5 space-y-4">
+                      {!activePopupTab ? (
+                        <div className="flex flex-col items-center justify-center py-10 text-center space-y-4">
+                          <div className="rounded-full border border-[#2e313a] bg-[#16171a] px-3 py-1 text-xs font-semibold text-[#9ca3af]">
+                            Revenue Center: <strong className="text-[#e5b54f]">{selectedTable.revenueCenter}</strong>
+                          </div>
+                          <p className="max-w-xs text-sm text-[#d1d5db]">
+                            No tab is open on <strong className="text-[#f4f4f5]">Table {selectedTable.label}</strong> yet. Start a tab to highlight this table in emerald and ring up rounds.
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenNewTab(selectedTable)}
+                            className="rounded-xl bg-[#e5b54f] px-5 py-3 text-sm font-extrabold text-[#131416] shadow hover:bg-[#f0c465]"
+                          >
+                            + Open Tab on Table {selectedTable.label}
+                          </button>
+                        </div>
+                      ) : (
+                        <>
+                          {/* Multiple split tabs switcher if present */}
+                          {tableOpenTabs.length > 1 && (
+                            <div className="flex flex-wrap gap-1.5">
+                              {tableOpenTabs.map((t) => (
+                                <button
+                                  key={t.id}
+                                  type="button"
+                                  onClick={() => setActivePopupTabId(t.id)}
+                                  className={`rounded-lg px-3 py-1 text-xs font-bold border ${
+                                    t.id === activePopupTab.id
+                                      ? 'border-[#e5b54f] bg-[#e5b54f]/15 text-[#e5b54f]'
+                                      : 'border-[#2e313a] bg-[#16171a] text-[#9ca3af]'
+                                  }`}
+                                >
+                                  {t.guestLabel}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+
+                          {/* Tab Meta + Transfer / Split / +Tab Controls */}
+                          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#26282e] pb-3">
+                            <div>
+                              <div className="text-sm font-bold text-[#f4f4f5]">{activePopupTab.guestLabel}</div>
+                              <div className="text-xs text-[#8e929b]">Opened {activePopupTab.openedAt}</div>
+                            </div>
+                            <div className="flex flex-wrap gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setTabPopupMode(tabPopupMode === 'transfer' ? 'view' : 'transfer');
+                                  const firstOther = areaTableNodes.find((n) => n.id !== selectedTable.id);
+                                  if (firstOther) setTransferTargetId(firstOther.id);
+                                }}
+                                className="rounded-lg border border-[#32353e] bg-[#222429] px-2.5 py-1 text-xs font-semibold text-[#d1d5db] hover:border-[#e5b54f]"
+                              >
+                                Transfer Table
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setTabPopupMode(tabPopupMode === 'split' ? 'view' : 'split');
+                                  setSplitSelectedIds([]);
+                                }}
+                                className="rounded-lg border border-[#32353e] bg-[#222429] px-2.5 py-1 text-xs font-semibold text-[#d1d5db] hover:border-[#e5b54f]"
+                              >
+                                Split Tab
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleOpenNewTab(selectedTable)}
+                                className="rounded-lg border border-[#34d399]/40 bg-[#10b981]/15 px-2.5 py-1 text-xs font-bold text-[#34d399] hover:bg-[#10b981]/25"
+                              >
+                                + Split Blank
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* Transfer Table Sub-Panel */}
+                          {tabPopupMode === 'transfer' && (
+                            <div className="rounded-xl border border-[#e5b54f]/40 bg-[#e5b54f]/10 p-3 space-y-2.5">
+                              <div className="text-xs font-bold text-[#e5b54f]">
+                                Transfer {activePopupTab.guestLabel} to:
+                              </div>
+                              <select
+                                value={transferTargetId}
+                                onChange={(e) => setTransferTargetId(e.target.value)}
+                                className="w-full rounded-lg border border-[#32353e] bg-[#131416] px-3 py-2 text-sm text-[#f4f4f5]"
+                              >
+                                {areaTableNodes
+                                  .filter((n) => n.id !== selectedTable.id && n.label)
+                                  .map((n) => (
+                                    <option key={n.id} value={n.id}>
+                                      Table {n.label}{' '}
+                                      {(openTabsByTableId[n.id] || []).length > 0
+                                        ? '(Open Tab — Merge)'
+                                        : '(Available)'}
+                                    </option>
+                                  ))}
+                              </select>
+                              <button
+                                type="button"
+                                onClick={handleTransferTab}
+                                className="w-full rounded-lg bg-[#e5b54f] py-2 text-xs font-extrabold text-[#131416] hover:bg-[#f0c465]"
+                              >
+                                Confirm Transfer
+                              </button>
+                            </div>
+                          )}
+
+                          {/* Split Tab Sub-Panel */}
+                          {tabPopupMode === 'split' && (
+                            <div className="rounded-xl border border-[#34d399]/40 bg-[#10b981]/10 p-3 space-y-2.5">
+                              <div className="text-xs font-bold text-[#34d399]">
+                                Select items to move into a new split tab:
+                              </div>
+                              {activePopupTab.items.length === 0 ? (
+                                <div className="text-xs text-[#9ca3af]">No items to split yet.</div>
+                              ) : (
+                                <div className="space-y-1.5 max-h-36 overflow-y-auto">
+                                  {activePopupTab.items.map((li) => (
+                                    <label
+                                      key={li.id}
+                                      className="flex items-center justify-between rounded-lg border border-[#2e313a] bg-[#131416] px-3 py-1.5 text-xs cursor-pointer"
+                                    >
+                                      <span className="flex items-center gap-2 font-semibold text-[#f4f4f5]">
+                                        <input
+                                          type="checkbox"
+                                          checked={splitSelectedIds.includes(li.id)}
+                                          onChange={() =>
+                                            setSplitSelectedIds((prev) =>
+                                              prev.includes(li.id)
+                                                ? prev.filter((x) => x !== li.id)
+                                                : [...prev, li.id]
+                                            )
+                                          }
+                                        />
+                                        {li.qty}× {li.name}
+                                      </span>
+                                      <span className="text-[#e5b54f] font-bold">
+                                        {formatMoney(li.qty * li.priceCents)}
+                                      </span>
+                                    </label>
+                                  ))}
+                                </div>
+                              )}
+                              <button
+                                type="button"
+                                disabled={splitSelectedIds.length === 0}
+                                onClick={handleSplitTab}
+                                className="w-full rounded-lg bg-[#10b981] py-2 text-xs font-extrabold text-[#052e16] hover:bg-[#34d399] disabled:opacity-40"
+                              >
+                                Create Split Tab ({splitSelectedIds.length})
+                              </button>
+                            </div>
+                          )}
+
+                          {/* Current Tab Line Items */}
+                          <div className="rounded-xl border border-[#26282e] bg-[#16171a] divide-y divide-[#222429]">
+                            {activePopupTab.items.length === 0 ? (
+                              <div className="p-4 text-center text-xs text-[#8e929b]">
+                                No items on this tab yet. Tap a quick item below.
+                              </div>
+                            ) : (
+                              activePopupTab.items.map((li) => (
+                                <div
+                                  key={li.id}
+                                  className="flex items-center justify-between gap-2 px-3.5 py-2.5 text-sm"
+                                >
+                                  <div>
+                                    <div className="font-semibold text-[#f4f4f5]">
+                                      {li.qty}× {li.name}
+                                    </div>
+                                    {li.note && <div className="text-xs text-[#e5b54f]">{li.note}</div>}
+                                  </div>
+                                  <div className="flex items-center gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleAdjustQty(activePopupTab.id, li.id, -1)}
+                                      className="h-6 w-6 rounded border border-[#32353e] bg-[#222429] text-xs font-bold text-[#d1d5db] hover:border-[#e5b54f]"
+                                    >
+                                      −
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleAdjustQty(activePopupTab.id, li.id, 1)}
+                                      className="h-6 w-6 rounded border border-[#32353e] bg-[#222429] text-xs font-bold text-[#d1d5db] hover:border-[#e5b54f]"
+                                    >
+                                      +
+                                    </button>
+                                    <span className="w-16 text-right font-bold text-[#f4f4f5]">
+                                      {formatMoney(li.qty * li.priceCents)}
+                                    </span>
+                                  </div>
+                                </div>
+                              ))
+                            )}
+                          </div>
+
+                          {/* Quick Add Bar & Food Items */}
+                          <div className="space-y-2">
+                            <div className="text-[11px] font-bold uppercase tracking-wider text-[#8e929b]">
+                              Quick Add to Tab
+                            </div>
+                            <div className="grid grid-cols-2 gap-1.5">
+                              {menuItems
+                                .filter((m) => !m.is86d)
+                                .slice(0, 6)
+                                .map((m) => (
+                                  <button
+                                    key={m.id}
+                                    type="button"
+                                    onClick={() => handleAddItemToTab(activePopupTab.id, m.name, m.priceCents)}
+                                    className="flex items-center justify-between rounded-lg border border-[#2c2e35] bg-[#1e2025] px-3 py-2 text-left text-xs hover:border-[#e5b54f]"
+                                  >
+                                    <span className="font-semibold text-[#f4f4f5] truncate pr-1">{m.name}</span>
+                                    <span className="font-bold text-[#e5b54f]">{formatMoney(m.priceCents)}</span>
+                                  </button>
+                                ))}
+                            </div>
+
+                            {/* Custom / Open Round */}
+                            <div className="flex gap-1.5 pt-1">
+                              <input
+                                type="text"
+                                placeholder="Custom item or round..."
+                                value={customItemName}
+                                onChange={(e) => setCustomItemName(e.target.value)}
+                                className="flex-1 rounded-lg border border-[#2e3038] bg-[#131416] px-2.5 py-1.5 text-xs text-[#f4f4f5]"
+                              />
+                              <input
+                                type="number"
+                                step="0.50"
+                                value={customItemPrice}
+                                onChange={(e) => setCustomItemPrice(e.target.value)}
+                                className="w-20 rounded-lg border border-[#2e3038] bg-[#131416] px-2 py-1.5 text-xs text-[#e5b54f] font-bold"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const cents = Math.max(0, Math.round((parseFloat(customItemPrice) || 0) * 100));
+                                  handleAddItemToTab(
+                                    activePopupTab.id,
+                                    customItemName || 'Bar Round',
+                                    cents
+                                  );
+                                  setCustomItemName('');
+                                }}
+                                className="rounded-lg bg-[#e5b54f] px-3 py-1.5 text-xs font-extrabold text-[#131416] hover:bg-[#f0c465]"
+                              >
+                                + Add
+                              </button>
+                            </div>
+                          </div>
+                        </>
+                      )}
+                    </div>
+
+                    {/* Pop-Up Footer */}
+                    {activePopupTab && (
+                      <div className="flex items-center justify-between gap-3 border-t border-[#26282e] bg-[#16171a] px-5 py-3.5">
+                        <div>
+                          <div className="text-[11px] font-medium text-[#8e929b]">Subtotal</div>
+                          <div className="text-lg font-extrabold text-[#e5b54f]">
+                            {formatMoney(
+                              activePopupTab.items.reduce((s, li) => s + li.qty * li.priceCents, 0)
+                            )}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleCloseTab(activePopupTab.id)}
+                          className="rounded-xl bg-[#e5b54f] px-4 py-2.5 text-xs font-extrabold text-[#131416] hover:bg-[#f0c465]"
+                        >
+                          Settle & Close Tab
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* =================================================================== */}
+          {/* SCREEN 2: FLOOR LAYOUT EDITOR MODE (Dark Slate & Gold)              */}
+          {/* =================================================================== */}
+          {screenMode === 'editor' && (
+            <div className="flex flex-1 flex-col overflow-hidden bg-[#131416]">
+              {/* Editor Sub-Header */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#26282e] bg-[#191a1e] px-4 py-2 text-sm">
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setScreenMode('service')}
+                    className="font-bold text-[#e5b54f] hover:underline"
+                  >
+                    ← Service View
+                  </button>
+                  <span className="text-[#32353e]">/</span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[#8e929b] text-xs">Service Area:</span>
+                    <select
+                      value={activeAreaId}
+                      onChange={(e) => {
+                        setActiveAreaId(e.target.value);
+                        const firstInArea = nodes.find((n) => n.serviceAreaId === e.target.value);
+                        setEditorSelectedId(firstInArea ? firstInArea.id : null);
+                      }}
+                      className="rounded-lg border border-[#32353e] bg-[#131416] px-2.5 py-1 text-xs font-bold text-[#f4f4f5]"
+                    >
+                      {venueAreas.map((area) => (
+                        <option key={area.id} value={area.id}>
+                          {area.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <label className="flex items-center gap-1.5 text-xs text-[#9ca3af] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={snapToGrid}
+                      onChange={(e) => setSnapToGrid(e.target.checked)}
+                    />
+                    Snap to Grid
+                  </label>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleAddServiceArea}
+                    className="rounded-lg border border-[#32353e] bg-[#222429] px-3 py-1.5 text-xs font-bold text-[#e5b54f] hover:border-[#e5b54f]"
+                  >
+                    + Add Service Area
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStatusBanner(`Saved ${activeAreaObj?.name} draft`)}
+                    className="rounded-lg border border-[#32353e] bg-[#222429] px-3.5 py-1.5 text-xs font-bold text-[#d1d5db] hover:text-white"
+                  >
+                    Save
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStatusBanner(`Published ${activeAreaObj?.name} layout to terminals`);
+                      setScreenMode('service');
+                    }}
+                    className="rounded-lg bg-[#e5b54f] px-4 py-1.5 text-xs font-extrabold text-[#131416] hover:bg-[#f0c465]"
+                  >
+                    Publish
+                  </button>
+                </div>
+              </div>
+
+              {/* Editor Left Palette + Dark Floor Canvas */}
+              <div className="flex flex-1 overflow-hidden">
+                <aside className="flex w-44 shrink-0 flex-col gap-6 border-r border-[#26282e] bg-[#16171a] p-4 overflow-y-auto">
+                  <div>
+                    <div className="mb-3 text-[11px] font-bold uppercase tracking-wider text-[#8e929b]">
+                      Tables
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        title="Add Round Table"
+                        onClick={() => addEditorNode('table', 'circle', '', 54, 54)}
+                        className="h-10 w-10 rounded-full border-2 border-[#e5b54f]/70 bg-[#222429] hover:border-[#e5b54f]"
+                      />
+                      <button
+                        type="button"
+                        title="Add Square Table"
+                        onClick={() => addEditorNode('table', 'square', '', 54, 54)}
+                        className="h-10 w-10 rounded-md border-2 border-[#e5b54f]/70 bg-[#222429] hover:border-[#e5b54f]"
+                      />
+                      <button
+                        type="button"
+                        title="Add Diamond Table"
+                        onClick={() => addEditorNode('table', 'diamond', '', 44, 44)}
+                        className="ml-1 h-8 w-8 rotate-45 rounded-sm border-2 border-[#e5b54f]/70 bg-[#222429] hover:border-[#e5b54f]"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="mb-3 text-[11px] font-bold uppercase tracking-wider text-[#8e929b]">
+                      Barriers & Labels
+                    </div>
+                    <div className="flex flex-col gap-3">
+                      <button
+                        type="button"
+                        onClick={() => addEditorNode('fixture', 'rect', '', 110, 12)}
+                        className="h-2.5 w-full rounded-xs bg-[#0e0f11] border border-[#3a3e48] hover:border-[#e5b54f]"
+                        title="Add Barrier Wall"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => addEditorNode('fixture', 'rect', 'Fixture', 106, 42)}
+                        className="h-10 w-full rounded-md border border-[#3a3e48] bg-[#1c1e24] text-xs font-semibold text-[#d1d5db] hover:border-[#e5b54f]"
+                      >
+                        Fixture Box
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => addEditorNode('label', 'rect', 'Label', 106, 32)}
+                        className="h-8 w-full rounded-md border border-dashed border-[#3a3e48] bg-[#191a1e] text-xs font-semibold text-[#9ca3af] hover:border-[#e5b54f]"
+                      >
+                        Label
+                      </button>
+                    </div>
+                  </div>
+
+                  {editorSelectedNode && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNodes((prev) => prev.filter((n) => n.id !== editorSelectedNode.id));
+                        setEditorSelectedId(null);
+                        setStatusBanner('Removed selected element');
+                      }}
+                      className="mt-auto rounded-lg border border-red-900/60 bg-red-950/40 px-3 py-2 text-xs font-bold text-red-300 hover:bg-red-900/50"
+                    >
+                      Delete Selected
+                    </button>
+                  )}
+                </aside>
+
+                <main className="flex-1 p-3.5 bg-[#131416]">
+                  <div
+                    ref={canvasRef}
+                    onClick={() => setEditorSelectedId(null)}
+                    className="floor-grid-bg relative h-full w-full rounded-xl border border-[#282b33] overflow-hidden"
+                  >
+                    {areaNodes.map((node) => renderNodeVisual(node, true))}
+                  </div>
+                </main>
+              </div>
+
+              {/* Bottom Property Inspector Bar (#, Size -/+, Width -/+, Height -/+, Revenue Center) */}
+              <footer className="flex flex-wrap items-center justify-between gap-4 border-t border-[#26282e] bg-[#16171a] px-5 py-2.5 text-xs">
+                {editorSelectedNode ? (
+                  <>
+                    <div className="flex flex-wrap items-center gap-5">
+                      <label className="flex items-center gap-2">
+                        <span className="font-extrabold text-[#e5b54f]">#</span>
+                        <input
+                          type="text"
+                          value={editorSelectedNode.label}
+                          onChange={(e) =>
+                            updateEditorNode(editorSelectedNode.id, { label: e.target.value })
+                          }
+                          className="w-24 rounded-md border border-[#32353e] bg-[#131416] px-2.5 py-1 text-xs font-bold text-[#f4f4f5]"
+                        />
+                      </label>
+
+                      <div className="flex items-center gap-2">
+                        <span className="text-[#9ca3af]">Size</span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateEditorNode(editorSelectedNode.id, {
+                              wPx: Math.max(24, editorSelectedNode.wPx - 8),
+                              hPx: Math.max(24, editorSelectedNode.hPx - 8),
+                            })
+                          }
+                          className="h-7 w-7 rounded border border-[#32353e] bg-[#222429] text-[#f4f4f5] hover:border-[#e5b54f]"
+                        >
+                          −
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateEditorNode(editorSelectedNode.id, {
+                              wPx: Math.min(360, editorSelectedNode.wPx + 8),
+                              hPx: Math.min(360, editorSelectedNode.hPx + 8),
+                            })
+                          }
+                          className="h-7 w-7 rounded border border-[#32353e] bg-[#222429] text-[#f4f4f5] hover:border-[#e5b54f]"
+                        >
+                          +
+                        </button>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <span className="text-[#9ca3af]">Width</span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateEditorNode(editorSelectedNode.id, {
+                              wPx: Math.max(10, editorSelectedNode.wPx - 12),
+                            })
+                          }
+                          className="h-7 w-7 rounded border border-[#32353e] bg-[#222429] text-[#f4f4f5] hover:border-[#e5b54f]"
+                        >
+                          −
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateEditorNode(editorSelectedNode.id, {
+                              wPx: Math.min(360, editorSelectedNode.wPx + 12),
+                            })
+                          }
+                          className="h-7 w-7 rounded border border-[#32353e] bg-[#222429] text-[#f4f4f5] hover:border-[#e5b54f]"
+                        >
+                          +
+                        </button>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <span className="text-[#9ca3af]">Height</span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateEditorNode(editorSelectedNode.id, {
+                              hPx: Math.max(10, editorSelectedNode.hPx - 12),
+                            })
+                          }
+                          className="h-7 w-7 rounded border border-[#32353e] bg-[#222429] text-[#f4f4f5] hover:border-[#e5b54f]"
+                        >
+                          −
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateEditorNode(editorSelectedNode.id, {
+                              hPx: Math.min(360, editorSelectedNode.hPx + 12),
+                            })
+                          }
+                          className="h-7 w-7 rounded border border-[#32353e] bg-[#222429] text-[#f4f4f5] hover:border-[#e5b54f]"
+                        >
+                          +
+                        </button>
+                      </div>
+
+                      <label className="flex items-center gap-2">
+                        <span className="text-[#9ca3af]">Revenue Center</span>
+                        <select
+                          value={editorSelectedNode.revenueCenter}
+                          onChange={(e) =>
+                            updateEditorNode(editorSelectedNode.id, { revenueCenter: e.target.value })
+                          }
+                          className="rounded-md border border-[#32353e] bg-[#131416] px-2.5 py-1 text-xs font-semibold text-[#f4f4f5]"
+                        >
+                          <option value="None">None</option>
+                          <option value="Beer Garden">Beer Garden</option>
+                          <option value="Main Bar">Main Bar</option>
+                          <option value="Dining Room">Dining Room</option>
+                        </select>
+                      </label>
+                    </div>
+
+                    <div className="text-[11px] text-[#8e929b]">
+                      Drag on canvas · {Math.round(editorSelectedNode.wPx)}×{Math.round(editorSelectedNode.hPx)}px
+                    </div>
+                  </>
+                ) : (
+                  <div className="text-xs text-[#8e929b]">
+                    Click any table, barrier, or label on the canvas to inspect and resize.
+                  </div>
+                )}
+              </footer>
+            </div>
+          )}
+
+          {/* =================================================================== */}
+          {/* SCREEN 3: MENU MANAGER + SETTINGS & BULK MANAGEMENT DRAWER         */}
+          {/* =================================================================== */}
+          {screenMode === 'menu' && (
+            <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-[#131416]">
+              {/* Toast-style Menu Manager Header */}
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#26282e] bg-[#191a1e] p-4">
+                <div>
+                  <div className="flex items-baseline gap-2.5">
+                    <h1 className="text-lg font-extrabold text-[#f4f4f5]">Menu manager</h1>
+                    <span className="text-xs font-bold text-[#e5b54f]">
+                      {activeVenue.label} · Snapshot v{snapshotVersion}
+                    </span>
+                  </div>
+
+                  {/* Sub-tabs: Full menu, Items, Modifiers, Price levels */}
+                  <div className="mt-2.5 flex gap-5 border-b border-[#26282e]">
+                    {[
+                      { id: 'full_menu', label: 'Full menu' },
+                      { id: 'items', label: 'Items' },
+                      { id: 'modifiers', label: 'Modifiers' },
+                      { id: 'price_levels', label: 'Price levels' },
+                    ].map((st) => {
+                      const active = menuSubTab === st.id;
+                      return (
+                        <button
+                          key={st.id}
+                          type="button"
+                          onClick={() => setMenuSubTab(st.id)}
+                          className={`border-b-2 pb-1.5 text-xs font-bold transition ${
+                            active
+                              ? 'border-[#e5b54f] text-[#e5b54f]'
+                              : 'border-transparent text-[#9ca3af] hover:text-[#f4f4f5]'
+                          }`}
+                        >
+                          {st.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {lastBulkUndoSnapshot && (
+                    <button
+                      type="button"
+                      onClick={undoBulkUpdates}
+                      className="rounded-lg border border-[#e5b54f]/40 bg-[#e5b54f]/15 px-3 py-2 text-xs font-bold text-[#e5b54f] hover:bg-[#e5b54f]/25"
+                    >
+                      Undo Bulk Update
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDrawerTab('bulk');
+                      setDrawerOpen(true);
+                    }}
+                    className="rounded-lg border border-[#32353e] bg-[#222429] px-3.5 py-2 text-xs font-bold text-[#f4f4f5] hover:border-[#e5b54f]"
+                  >
+                    ⚙ Settings & Bulk Tools ({checkedMenuItemIds.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSnapshotVersion((v) => v + 1);
+                      setHasDraftEdits(false);
+                      setStatusBanner(`Published menu snapshot v${snapshotVersion + 1}`);
+                    }}
+                    className={`rounded-lg px-4 py-2 text-xs font-extrabold ${
+                      hasDraftEdits
+                        ? 'bg-[#e5b54f] text-[#131416] hover:bg-[#f0c465]'
+                        : 'bg-[#26282e] text-[#9ca3af]'
+                    }`}
+                  >
+                    ↑ Publish
+                  </button>
+                </div>
+              </div>
+
+              {/* Sub-tab 1: Full menu tree + Right inspector */}
+              {menuSubTab === 'full_menu' && (
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                  <div className="lg:col-span-7 rounded-xl border border-[#26282e] bg-[#191a1e] overflow-hidden">
+                    <div className="flex justify-between border-b border-[#26282e] bg-[#16171a] px-4 py-2.5 text-[11px] font-bold text-[#8e929b]">
+                      <span>Name</span>
+                      <span>Top-down prep station inheritance</span>
+                    </div>
+
+                    {menus.map((menu) => {
+                      const isOpen = expandedMenuIds.includes(menu.id);
+                      const itemsInMenu = menuItems.filter((i) => i.menuId === menu.id);
+                      return (
+                        <div key={menu.id} className="border-b border-[#222429]">
+                          <div
+                            onClick={() =>
+                              setExpandedMenuIds((prev) =>
+                                prev.includes(menu.id)
+                                  ? prev.filter((x) => x !== menu.id)
+                                  : [...prev, menu.id]
+                              )
+                            }
+                            className="flex items-center justify-between px-4 py-3 cursor-pointer hover:bg-[#1e2025]"
+                          >
+                            <div className="flex items-center gap-2">
+                              <span className="text-[#6b7280] text-xs">⋮⋮</span>
+                              <span className="text-[#9ca3af] text-xs">{isOpen ? '⌄' : '›'}</span>
+                              <span className="text-sm font-bold text-[#e5b54f]">{menu.name}</span>
+                            </div>
+                            <span className="text-xs text-[#8e929b]">
+                              {menu.defaultStation} · {itemsInMenu.length} items
+                            </span>
+                          </div>
+
+                          {isOpen && (
+                            <div className="border-t border-[#222429] bg-[#16171a] pl-8 divide-y divide-[#1e2025]">
+                              {itemsInMenu.map((item) => {
+                                const isInspected = inspectedItem?.id === item.id;
+                                return (
+                                  <div
+                                    key={item.id}
+                                    onClick={() => setInspectedItemId(item.id)}
+                                    className={`flex items-center justify-between px-4 py-2.5 cursor-pointer ${
+                                      isInspected ? 'bg-[#e5b54f]/10' : 'hover:bg-[#1b1d22]'
+                                    }`}
+                                  >
+                                    <div>
+                                      <div
+                                        className={`text-xs font-bold ${
+                                          item.is86d
+                                            ? 'text-red-400'
+                                            : isInspected
+                                              ? 'text-[#e5b54f]'
+                                              : 'text-[#f4f4f5]'
+                                        }`}
+                                      >
+                                        {item.is86d ? `86'd · ${item.name}` : item.name}
+                                      </div>
+                                      {item.modGroup && (
+                                        <div className="text-[11px] text-[#8e929b] mt-0.5">
+                                          + Modifier group: <span className="text-[#d1d5db]">{item.modGroup}</span>
+                                        </div>
+                                      )}
+                                    </div>
+                                    <span className="text-xs text-[#9ca3af]">
+                                      {formatMoney(item.priceCents)} · {item.station}
+                                    </span>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Right Item Inspector Drawer */}
+                  {inspectedItem && (
+                    <div className="lg:col-span-5 rounded-xl border border-[#26282e] bg-[#191a1e] p-4 space-y-3.5">
+                      <div className="flex items-center justify-between border-b border-[#26282e] pb-3">
+                        <h3 className="text-base font-extrabold text-[#f4f4f5]">{inspectedItem.name}</h3>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMenuItems((prev) =>
+                              prev.map((m) =>
+                                m.id === inspectedItem.id ? { ...m, is86d: !m.is86d } : m
+                              )
+                            );
+                            setHasDraftEdits(true);
+                          }}
+                          className={`rounded-full px-3 py-1 text-[10px] font-extrabold border ${
+                            inspectedItem.is86d
+                              ? 'border-red-500/50 bg-red-500/15 text-red-300'
+                              : 'border-[#34d399]/50 bg-[#10b981]/15 text-[#34d399]'
+                          }`}
+                        >
+                          {inspectedItem.is86d ? "86'D" : 'IN STOCK'}
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-3 text-xs">
+                        <label className="space-y-1 text-[#9ca3af]">
+                          <span>Item Name</span>
+                          <input
+                            type="text"
+                            value={inspectedItem.name}
+                            onChange={(e) => {
+                              setMenuItems((prev) =>
+                                prev.map((m) =>
+                                  m.id === inspectedItem.id ? { ...m, name: e.target.value } : m
+                                )
+                              );
+                              setHasDraftEdits(true);
+                            }}
+                            className="w-full rounded-lg border border-[#2e3038] bg-[#131416] px-2.5 py-1.5 text-[#f4f4f5] font-semibold"
+                          />
+                        </label>
+                        <label className="space-y-1 text-[#9ca3af]">
+                          <span>Price ($)</span>
+                          <input
+                            type="number"
+                            step="0.50"
+                            value={(inspectedItem.priceCents / 100).toFixed(2)}
+                            onChange={(e) => {
+                              const cents = Math.max(0, Math.round((parseFloat(e.target.value) || 0) * 100));
+                              setMenuItems((prev) =>
+                                prev.map((m) =>
+                                  m.id === inspectedItem.id ? { ...m, priceCents: cents } : m
+                                )
+                              );
+                              setHasDraftEdits(true);
+                            }}
+                            className="w-full rounded-lg border border-[#2e3038] bg-[#131416] px-2.5 py-1.5 text-[#e5b54f] font-bold"
+                          />
+                        </label>
+                      </div>
+
+                      <label className="block space-y-1 text-xs text-[#9ca3af]">
+                        <span>Prep Station Route</span>
+                        <select
+                          value={inspectedItem.station}
+                          onChange={(e) => {
+                            setMenuItems((prev) =>
+                              prev.map((m) =>
+                                m.id === inspectedItem.id ? { ...m, station: e.target.value } : m
+                              )
+                            );
+                            setHasDraftEdits(true);
+                          }}
+                          className="w-full rounded-lg border border-[#2e3038] bg-[#131416] px-2.5 py-2 text-[#f4f4f5] font-semibold"
+                        >
+                          <option value="Cocktail Rail">Cocktail Rail</option>
+                          <option value="Bar Well">Bar Well</option>
+                          <option value="Kitchen Pass">Kitchen Pass</option>
+                        </select>
+                      </label>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Sub-tab 2: Bulk Items Table */}
+              {menuSubTab === 'items' && (
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#26282e] bg-[#191a1e] p-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        type="text"
+                        placeholder="🔍 Find an item or station..."
+                        value={menuSearch}
+                        onChange={(e) => setMenuSearch(e.target.value)}
+                        className="w-60 rounded-lg border border-[#2e3038] bg-[#131416] px-3 py-1.5 text-xs text-[#f4f4f5]"
+                      />
+                      {['ALL', 'Cocktails', 'Beer & Cans', 'Food & Bites', 'Late Night'].map((cat) => (
+                        <button
+                          key={cat}
+                          type="button"
+                          onClick={() => setMenuCategoryFilter(cat)}
+                          className={`rounded-lg px-3 py-1.5 text-xs font-bold border ${
+                            menuCategoryFilter === cat
+                              ? 'border-[#e5b54f] bg-[#e5b54f]/15 text-[#e5b54f]'
+                              : 'border-[#2c2e35] bg-[#16171a] text-[#9ca3af] hover:text-[#f4f4f5]'
+                          }`}
+                        >
+                          {cat}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDrawerTab('taxes');
+                          setDrawerOpen(true);
+                        }}
+                        className="rounded-lg border border-[#32353e] bg-[#222429] px-3 py-1.5 text-xs font-semibold text-[#d1d5db] hover:border-[#e5b54f]"
+                      >
+                        Tax Rates ({taxRates.length})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDrawerTab('allergens');
+                          setDrawerOpen(true);
+                        }}
+                        className="rounded-lg border border-[#32353e] bg-[#222429] px-3 py-1.5 text-xs font-semibold text-[#d1d5db] hover:border-[#e5b54f]"
+                      >
+                        Allergens ({allergens.length})
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="overflow-x-auto rounded-xl border border-[#26282e] bg-[#191a1e]">
+                    <table className="w-full text-left text-xs">
+                      <thead className="border-b border-[#26282e] bg-[#16171a] text-[11px] font-bold uppercase text-[#8e929b]">
+                        <tr>
+                          <th className="p-3">
+                            <input
+                              type="checkbox"
+                              checked={
+                                filteredMenuItems.length > 0 &&
+                                filteredMenuItems.every((i) => checkedMenuItemIds.includes(i.id))
+                              }
+                              onChange={(e) => {
+                                if (e.target.checked) {
+                                  setCheckedMenuItemIds(filteredMenuItems.map((i) => i.id));
+                                } else {
+                                  setCheckedMenuItemIds([]);
+                                }
+                              }}
+                            />
+                          </th>
+                          <th className="p-3">Name</th>
+                          <th className="p-3">Found in</th>
+                          <th className="p-3">Prep Station</th>
+                          <th className="p-3">Tax</th>
+                          <th className="p-3">Allergens</th>
+                          <th className="p-3">Price</th>
+                          <th className="p-3">Cost</th>
+                          <th className="p-3">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#222429]">
+                        {filteredMenuItems.map((item) => {
+                          const taxObj = taxRates.find((t) => t.id === item.taxRateId);
+                          const checked = checkedMenuItemIds.includes(item.id);
+                          return (
+                            <tr key={item.id} className={item.is86d ? 'bg-red-950/20' : 'hover:bg-[#1e2025]'}>
+                              <td className="p-3">
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() =>
+                                    setCheckedMenuItemIds((prev) =>
+                                      prev.includes(item.id)
+                                        ? prev.filter((x) => x !== item.id)
+                                        : [...prev, item.id]
+                                    )
+                                  }
+                                />
+                              </td>
+                              <td className="p-3 font-bold text-[#e5b54f]">{item.name}</td>
+                              <td className="p-3 text-[#d1d5db]">{item.category}</td>
+                              <td className="p-3">
+                                <span className="rounded border border-[#32353e] bg-[#222429] px-2 py-0.5 font-semibold text-[#d1d5db]">
+                                  {item.station}
+                                </span>
+                              </td>
+                              <td className="p-3 text-[#9ca3af]">{taxObj ? taxObj.code : '—'}</td>
+                              <td className="p-3">
+                                <div className="flex flex-wrap gap-1">
+                                  {item.allergens.length === 0 ? (
+                                    <span className="text-[#6b7280]">None</span>
+                                  ) : (
+                                    item.allergens.map((aId) => {
+                                      const alg = allergens.find((a) => a.id === aId);
+                                      return (
+                                        <span
+                                          key={aId}
+                                          className="rounded bg-[#e5b54f]/15 border border-[#e5b54f]/30 px-1.5 py-0.5 text-[10px] font-bold text-[#e5b54f]"
+                                        >
+                                          {alg ? alg.name : aId}
+                                        </span>
+                                      );
+                                    })
+                                  )}
+                                </div>
+                              </td>
+                              <td className="p-3 font-extrabold text-[#f4f4f5]">{formatMoney(item.priceCents)}</td>
+                              <td className="p-3 text-[#9ca3af]">{formatMoney(item.costCents)}</td>
+                              <td className="p-3">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setMenuItems((prev) =>
+                                      prev.map((m) =>
+                                        m.id === item.id ? { ...m, is86d: !m.is86d } : m
+                                      )
+                                    );
+                                    setHasDraftEdits(true);
+                                  }}
+                                  className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold border ${
+                                    item.is86d
+                                      ? 'border-red-500/40 bg-red-500/15 text-red-300'
+                                      : 'border-[#34d399]/40 bg-[#10b981]/15 text-[#34d399]'
+                                  }`}
+                                >
+                                  {item.is86d ? "86'd" : 'Available'}
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {/* Sub-tab 3: Modifiers Table */}
+              {menuSubTab === 'modifiers' && (
+                <div className="overflow-x-auto rounded-xl border border-[#26282e] bg-[#191a1e]">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-[#26282e] bg-[#16171a] text-[11px] font-bold uppercase text-[#8e929b]">
+                      <tr>
+                        <th className="p-3">Name</th>
+                        <th className="p-3">Found in</th>
+                        <th className="p-3">Priced on</th>
+                        <th className="p-3">Price</th>
+                        <th className="p-3">Allergens</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#222429]">
+                      {modifiers.map((mod) => (
+                        <tr key={mod.id} className="hover:bg-[#1e2025]">
+                          <td className="p-3 font-bold text-[#e5b54f]">{mod.name}</td>
+                          <td className="p-3 text-[#d1d5db]">{mod.group}</td>
+                          <td className="p-3 text-[#9ca3af]">Modifier</td>
+                          <td className="p-3 font-bold text-[#f4f4f5]">{formatMoney(mod.priceCents)}</td>
+                          <td className="p-3 text-[#9ca3af]">{mod.allergens}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              {/* Sub-tab 4: Price levels */}
+              {menuSubTab === 'price_levels' && (
+                <div className="rounded-xl border border-[#26282e] bg-[#191a1e] p-4 space-y-2.5">
+                  <div className="text-sm font-bold text-[#f4f4f5]">Scheduled Daypart Price Levels</div>
+                  {priceLevels.map((pl) => (
+                    <div
+                      key={pl.id}
+                      className="flex items-center justify-between rounded-xl border border-[#2c2e35] bg-[#1e2025] p-3"
+                    >
+                      <div>
+                        <div className="text-xs font-bold text-[#f4f4f5]">{pl.name}</div>
+                        <div className="text-[11px] text-[#9ca3af]">
+                          Scope: {pl.scope} · Adjustment: {pl.pct === 0 ? 'Base (0%)' : `${pl.pct}%`}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPriceLevels((prev) =>
+                            prev.map((row) => (row.id === pl.id ? { ...row, active: !row.active } : row))
+                          )
+                        }
+                        className={`rounded-lg border px-3 py-1 text-xs font-bold ${
+                          pl.active
+                            ? 'border-[#e5b54f] bg-[#e5b54f]/15 text-[#e5b54f]'
+                            : 'border-[#32353e] bg-[#131416] text-[#9ca3af]'
+                        }`}
+                      >
+                        {pl.active ? 'Active' : 'Inactive'}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* =================================================================== */}
+          {/* SETTINGS & BULK MANAGEMENT SLIDE-OVER DRAWER                      */}
+          {/* =================================================================== */}
+          {drawerOpen && (
+            <div
+              onClick={() => setDrawerOpen(false)}
+              className="fixed inset-0 z-50 flex justify-end bg-black/65 backdrop-blur-[2px]"
+            >
+              <aside
+                onClick={(e) => e.stopPropagation()}
+                className="flex h-full w-full max-w-xl flex-col bg-[#16171a] text-[#f4f4f5] shadow-2xl border-l border-[#2e313a]"
+              >
+                {/* Drawer Header */}
+                <div className="flex items-center justify-between border-b border-[#26282e] px-6 py-4">
+                  <div>
+                    <h2 className="text-base font-extrabold text-[#f4f4f5]">Settings & Bulk Management</h2>
+                    <p className="text-xs text-[#8e929b]">
+                      Tax rates, allergen tags, and batch price or prep-station updates
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setDrawerOpen(false)}
+                    className="rounded-lg border border-[#32353e] bg-[#222429] px-2.5 py-1 text-xs font-bold text-[#d1d5db] hover:text-white"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                {/* Drawer Tabs */}
+                <div className="flex border-b border-[#26282e] px-6 text-xs font-bold">
+                  {[
+                    { id: 'bulk', label: 'Bulk Price & Station' },
+                    { id: 'taxes', label: 'Tax Rates' },
+                    { id: 'allergens', label: 'Allergens' },
+                  ].map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setDrawerTab(t.id)}
+                      className={`border-b-2 px-4 py-3 transition ${
+                        drawerTab === t.id
+                          ? 'border-[#e5b54f] text-[#e5b54f]'
+                          : 'border-transparent text-[#8e929b] hover:text-[#f4f4f5]'
+                      }`}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Drawer Content */}
+                <div className="flex-1 overflow-y-auto p-6 space-y-5 text-xs">
+                  {drawerTab === 'bulk' && (
+                    <div className="space-y-4">
+                      <div className="rounded-xl border border-[#26282e] bg-[#191a1e] p-4 space-y-3">
+                        <div className="font-bold text-[#f4f4f5]">1. Target Scope</div>
+                        <div className="grid grid-cols-3 gap-2">
+                          {[
+                            { id: 'checked', label: `Checked (${checkedMenuItemIds.length})` },
+                            { id: 'category', label: 'By Category' },
+                            { id: 'all', label: `All (${menuItems.length})` },
+                          ].map((sc) => (
+                            <button
+                              key={sc.id}
+                              type="button"
+                              onClick={() => setBulkScope(sc.id)}
+                              className={`rounded-lg border py-2 font-bold ${
+                                bulkScope === sc.id
+                                  ? 'border-[#e5b54f] bg-[#e5b54f]/15 text-[#e5b54f]'
+                                  : 'border-[#2e313a] bg-[#131416] text-[#9ca3af]'
+                              }`}
+                            >
+                              {sc.label}
+                            </button>
+                          ))}
+                        </div>
+
+                        {bulkScope === 'category' && (
+                          <select
+                            value={bulkCategoryTarget}
+                            onChange={(e) => setBulkCategoryTarget(e.target.value)}
+                            className="w-full rounded-lg border border-[#2e313a] bg-[#131416] px-3 py-2 text-[#f4f4f5]"
+                          >
+                            <option value="Cocktails">Cocktails</option>
+                            <option value="Beer & Cans">Beer & Cans</option>
+                            <option value="Food & Bites">Food & Bites</option>
+                            <option value="Late Night">Late Night</option>
+                          </select>
+                        )}
+                      </div>
+
+                      <div className="rounded-xl border border-[#26282e] bg-[#191a1e] p-4 space-y-3">
+                        <div className="font-bold text-[#f4f4f5]">2. Price & Rounding Rule</div>
+                        <div className="grid grid-cols-3 gap-2">
+                          <select
+                            value={bulkPriceType}
+                            onChange={(e) => setBulkPriceType(e.target.value)}
+                            className="rounded-lg border border-[#2e313a] bg-[#131416] px-2.5 py-2 text-[#f4f4f5]"
+                          >
+                            <option value="percent">% Change</option>
+                            <option value="fixed">$ Adjustment</option>
+                            <option value="exact">Set Exact ($)</option>
+                          </select>
+                          <input
+                            type="number"
+                            step="0.25"
+                            value={bulkPriceValue}
+                            onChange={(e) => setBulkPriceValue(e.target.value)}
+                            className="rounded-lg border border-[#2e313a] bg-[#131416] px-3 py-2 text-[#e5b54f] font-bold"
+                          />
+                          <select
+                            value={bulkRounding}
+                            onChange={(e) => setBulkRounding(e.target.value)}
+                            className="rounded-lg border border-[#2e313a] bg-[#131416] px-2.5 py-2 text-[#f4f4f5]"
+                          >
+                            <option value="none">No Rounding</option>
+                            <option value="0.25">Nearest $0.25</option>
+                            <option value="0.50">Nearest $0.50</option>
+                            <option value="0.99">End in .99</option>
+                          </select>
+                        </div>
+
+                        <div className="pt-1">
+                          <div className="font-bold text-[#f4f4f5] mb-1.5">3. Reassign Prep Station</div>
+                          <select
+                            value={bulkStationTarget}
+                            onChange={(e) => setBulkStationTarget(e.target.value)}
+                            className="w-full rounded-lg border border-[#2e313a] bg-[#131416] px-3 py-2 text-[#f4f4f5]"
+                          >
+                            <option value="NO_CHANGE">Keep existing prep stations</option>
+                            <option value="Cocktail Rail">Cocktail Rail</option>
+                            <option value="Bar Well">Bar Well</option>
+                            <option value="Kitchen Pass">Kitchen Pass</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      {/* Live Preview Diff */}
+                      <div className="rounded-xl border border-[#26282e] bg-[#191a1e] p-4 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold text-[#f4f4f5]">
+                            Preview ({bulkTargetItems.length} items)
+                          </span>
+                          <span className="text-[#8e929b]">Old → New</span>
+                        </div>
+                        <div className="max-h-40 overflow-y-auto divide-y divide-[#222429]">
+                          {bulkTargetItems.length === 0 ? (
+                            <div className="py-3 text-center text-[#8e929b]">
+                              Select items on the Items tab or choose By Category / All.
+                            </div>
+                          ) : (
+                            bulkTargetItems.map((item) => (
+                              <div key={item.id} className="flex items-center justify-between py-1.5">
+                                <span className="text-[#d1d5db]">{item.name}</span>
+                                <span className="font-mono">
+                                  <span className="text-[#6b7280] line-through mr-1.5">
+                                    {formatMoney(item.priceCents)}
+                                  </span>
+                                  <span className="font-bold text-[#e5b54f]">
+                                    {formatMoney(computeAdjustedCents(item.priceCents))}
+                                  </span>
+                                </span>
+                              </div>
+                            ))
+                          )}
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={bulkTargetItems.length === 0}
+                        onClick={applyBulkUpdates}
+                        className="w-full rounded-xl bg-[#e5b54f] py-3 text-xs font-extrabold text-[#131416] hover:bg-[#f0c465] disabled:opacity-40"
+                      >
+                        Apply Bulk Update to {bulkTargetItems.length} Item(s)
+                      </button>
+                    </div>
+                  )}
+
+                  {drawerTab === 'taxes' && (
+                    <div className="space-y-4">
+                      <div className="space-y-2">
+                        {taxRates.map((tr) => (
+                          <div
+                            key={tr.id}
+                            className="flex items-center justify-between rounded-xl border border-[#26282e] bg-[#191a1e] px-4 py-3"
+                          >
+                            <div>
+                              <div className="font-bold text-[#f4f4f5]">
+                                {tr.name}{' '}
+                                {tr.isDefault && (
+                                  <span className="ml-1.5 rounded bg-[#e5b54f]/15 px-1.5 py-0.5 text-[10px] text-[#e5b54f]">
+                                    DEFAULT
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-[#8e929b]">
+                                {tr.ratePct}% · {tr.inclusive ? 'Tax-Inclusive' : 'Tax-Exclusive'}
+                              </div>
+                            </div>
+                            <span className="rounded bg-[#222429] border border-[#32353e] px-2.5 py-1 font-mono font-bold text-[#e5b54f]">
+                              {tr.code}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="rounded-xl border border-[#26282e] bg-[#191a1e] p-4 space-y-3">
+                        <div className="font-bold text-[#f4f4f5]">Add Tax Rate</div>
+                        <input
+                          type="text"
+                          placeholder="Tax Name (e.g., Patio Excise Tax)"
+                          value={newTaxName}
+                          onChange={(e) => setNewTaxName(e.target.value)}
+                          className="w-full rounded-lg border border-[#2e313a] bg-[#131416] px-3 py-2 text-[#f4f4f5]"
+                        />
+                        <div className="flex items-center gap-3">
+                          <input
+                            type="number"
+                            step="0.05"
+                            value={newTaxPct}
+                            onChange={(e) => setNewTaxPct(e.target.value)}
+                            className="w-28 rounded-lg border border-[#2e313a] bg-[#131416] px-3 py-2 text-[#e5b54f] font-bold"
+                          />
+                          <label className="flex items-center gap-1.5 text-[#d1d5db]">
+                            <input
+                              type="checkbox"
+                              checked={newTaxInclusive}
+                              onChange={(e) => setNewTaxInclusive(e.target.checked)}
+                            />
+                            Price includes tax
+                          </label>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!newTaxName.trim()) return;
+                            const pct = parseFloat(newTaxPct) || 0;
+                            setTaxRates((prev) => [
+                              ...prev,
+                              {
+                                id: `tax-${Date.now()}`,
+                                name: newTaxName.trim(),
+                                code: `TAX ${pct}%`,
+                                ratePct: pct,
+                                inclusive: newTaxInclusive,
+                                isDefault: false,
+                              },
+                            ]);
+                            setNewTaxName('');
+                            setStatusBanner('Added tax rate');
+                          }}
+                          className="rounded-lg bg-[#e5b54f] px-4 py-2 font-extrabold text-[#131416] hover:bg-[#f0c465]"
+                        >
+                          + Save Tax Rate
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {drawerTab === 'allergens' && (
+                    <div className="space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#26282e] bg-[#191a1e] p-3">
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-[#d1d5db]">Assign Allergen:</span>
+                          <select
+                            value={selectedAllergenId}
+                            onChange={(e) => setSelectedAllergenId(e.target.value)}
+                            className="rounded-lg border border-[#2e313a] bg-[#131416] px-2.5 py-1.5 text-[#f4f4f5]"
+                          >
+                            {allergens.map((a) => (
+                              <option key={a.id} value={a.id}>
+                                {a.name}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="flex gap-1.5">
+                          <input
+                            type="text"
+                            placeholder="New allergen..."
+                            value={newAllergenName}
+                            onChange={(e) => setNewAllergenName(e.target.value)}
+                            className="w-32 rounded-lg border border-[#2e313a] bg-[#131416] px-2.5 py-1.5 text-[#f4f4f5]"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!newAllergenName.trim()) return;
+                              const id = `alg-${Date.now()}`;
+                              setAllergens((prev) => [
+                                ...prev,
+                                { id, name: newAllergenName.trim(), printOnTicket: true },
+                              ]);
+                              setSelectedAllergenId(id);
+                              setNewAllergenName('');
+                            }}
+                            className="rounded-lg bg-[#222429] border border-[#32353e] px-2.5 py-1.5 font-bold text-[#e5b54f] hover:border-[#e5b54f]"
+                          >
+                            + Add
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="rounded-xl border border-[#26282e] bg-[#191a1e] divide-y divide-[#222429]">
+                        {menuItems.map((item) => {
+                          const hasAlg = item.allergens.includes(selectedAllergenId);
+                          return (
+                            <label
+                              key={item.id}
+                              className="flex items-center justify-between px-4 py-2.5 cursor-pointer hover:bg-[#1e2025]"
+                            >
+                              <div>
+                                <span className="font-semibold text-[#f4f4f5]">{item.name}</span>
+                                <span className="ml-2 text-[#8e929b]">{item.category}</span>
+                              </div>
+                              <input
+                                type="checkbox"
+                                checked={hasAlg}
+                                onChange={() =>
+                                  setMenuItems((prev) =>
+                                    prev.map((m) => {
+                                      if (m.id !== item.id) return m;
+                                      const has = m.allergens.includes(selectedAllergenId);
+                                      return {
+                                        ...m,
+                                        allergens: has
+                                          ? m.allergens.filter((x) => x !== selectedAllergenId)
+                                          : [...m.allergens, selectedAllergenId],
+                                      };
+                                    })
+                                  )
+                                }
+                              />
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </aside>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<RailCountApp />);
+  </script>
+</body>
+</html>
